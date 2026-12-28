@@ -8,7 +8,7 @@ Ninguno. La extensión no envía telemetría ni guarda un registro de anuncios. 
 
 Algunas peticiones de Twitch pasan por un proxy. Van cifradas con HTTPS, así que el proxy no puede leer ni modificar su contenido, pero sí ve la dirección IP del usuario y los dominios a los que se conecta.
 
-Los proxies por defecto son los de TTV LOL PRO, ajenos a este proyecto. Según [su política](https://github.com/younesaassila/ttv-lol-pro/blob/v2/PRIVACY.md), pueden guardar las direcciones IP hasta 24 horas.
+La extensión no trae ningún proxy: solo usa los que configure el usuario. El que se crea con [`proxy/instalar.sh`](proxy/instalar.sh) no guarda registro de accesos.
 
 ## Consultas DNS
 

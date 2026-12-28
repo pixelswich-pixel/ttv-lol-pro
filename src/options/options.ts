@@ -8,7 +8,6 @@ import findChannelFromTwitchTvUrl from "../common/ts/findChannelFromTwitchTvUrl"
 import isChannelWhitelisted from "../common/ts/isChannelWhitelisted";
 import isChromium from "../common/ts/isChromium";
 import isRequestTypeProxied from "../common/ts/isRequestTypeProxied";
-import { getProxyInfoFromUrl } from "../common/ts/proxyInfo";
 import {
   clearProxySettings,
   updateProxySettings,
@@ -112,9 +111,6 @@ const otherProtocolsCheckboxElement = $(
   "#other-protocols-checkbox"
 ) as HTMLInputElement;
 // Troubleshooting
-const viewStatusOfProxiesButtonElement = $(
-  "#view-status-of-proxies-button"
-) as HTMLButtonElement;
 const clearSessionStorageButtonElement = $(
   "#clear-session-storage-button"
 ) as HTMLButtonElement;
@@ -415,30 +411,6 @@ function isOptimizedProxyUrlAllowed(url: string): AllowedResult {
     return [true];
   }
 
-  // Forbid v1 proxies.
-  const proxiesV1 = [
-    // *.ttv.lol
-    "api.ttv.lol",
-    // *.luminous.dev
-    "eu.luminous.dev",
-    "eu2.luminous.dev",
-    "as.luminous.dev",
-    "bg.luminous.dev",
-    // *.perfprod.com
-    "lb-eu.perfprod.com",
-    "lb-eu2.perfprod.com",
-    "lb-na.perfprod.com",
-    "lb-as.perfprod.com",
-    // *.cdn-perfprod.com
-    "lb-eu.cdn-perfprod.com",
-    "lb-eu2.cdn-perfprod.com",
-    "lb-na.cdn-perfprod.com",
-    "lb-as.cdn-perfprod.com",
-  ];
-  if (proxiesV1.some(proxy => urlLower.includes(proxy))) {
-    return [false, "TTV LOL PRO v1 proxies are not compatible"];
-  }
-
   if (url.includes("://")) {
     const [protocol] = url.split("://", 1);
     if (!store.state.allowOtherProxyProtocols) {
@@ -474,24 +446,6 @@ function isNormalProxyUrlAllowed(url: string): AllowedResult {
   // Allow default proxies.
   if (DEFAULT_STATE.normalProxies.includes(urlLower)) {
     return [true];
-  }
-
-  // Allow donator proxy (password protected).
-  const proxyInfo = getProxyInfoFromUrl(urlLower);
-  const restrictedProxyHost = "restricted.api.cdn-perfprod.com";
-  if (
-    proxyInfo.host === restrictedProxyHost ||
-    proxyInfo.host.endsWith(`.${restrictedProxyHost}`)
-  ) {
-    return [true];
-  }
-
-  // Forbid other perfprod.com proxies.
-  if (
-    urlLower.includes(".perfprod.com") ||
-    urlLower.includes(".cdn-perfprod.com")
-  ) {
-    return [false, "This proxy is not compatible with 'Proxy all requests'"];
   }
 
   // Forbid proxies containing "optimized".
@@ -799,10 +753,6 @@ resetButtonElement.addEventListener("click", () => {
   if (!confirmation) return;
   store.clear();
   window.location.reload(); // Reload page to update UI.
-});
-
-viewStatusOfProxiesButtonElement.addEventListener("click", () => {
-  location.href = "https://status.perfprod.com/";
 });
 
 clearSessionStorageButtonElement.addEventListener("click", () => {

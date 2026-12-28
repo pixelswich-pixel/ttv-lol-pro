@@ -12,6 +12,7 @@ Cambios hechos el 28 de diciembre de 2026:
 - Se eliminó el registro local de anuncios y la consulta a Twitch que identificaba al anunciante.
 - Se quitó de Firefox el permiso opcional de recogida de datos.
 - Se quitaron los enlaces de donación y de Discord.
+- Se quitaron los proxies de terceros que venían por defecto. Ahora se usa un proxy propio.
 - La extensión tiene nombre e identificador propios, así que no se actualiza ni se mezcla con la original.
 
 El método de bloqueo es el mismo que el del original.
@@ -20,9 +21,20 @@ El método de bloqueo es el mismo que el del original.
 
 No quita los banners ni los anuncios de los videos grabados.
 
-## Proxies
+## Proxy propio
 
-El bloqueo funciona pasando algunas peticiones de Twitch por un proxy. Por defecto se usan los del proyecto original (`cdn-perfprod.com`). Se pueden cambiar por otros en las opciones de la extensión. Más detalles en [PRIVACY.md](PRIVACY.md).
+El bloqueo funciona pasando algunas peticiones de Twitch por un proxy que esté en un país donde Twitch no pone anuncios. La extensión no trae ninguno: **sin un proxy configurado no bloquea nada**.
+
+Para crear el tuyo hace falta un servidor con Debian 12 o 13 y una dirección IPv4 pública en uno de esos países. En el servidor, como `root`:
+
+```sh
+wget https://raw.githubusercontent.com/pixelswich-pixel/ttv-lol-pro/limpio/proxy/instalar.sh
+bash instalar.sh
+```
+
+El script instala Squid en el puerto 443 y al final muestra una línea `usuario:clave@dirección:443`. Pégala en las opciones de la extensión, en "Proxy ad requests only". Si se ejecuta otra vez, cambia la clave.
+
+El proxy pide clave, solo deja pasar conexiones HTTPS a los dominios de Twitch que usa la extensión y no guarda registro de accesos. La clave viaja sin cifrar entre el navegador y el proxy, así que no uses una que tengas en otro sitio: deja la que genera el script.
 
 ## Instalación
 
@@ -45,6 +57,5 @@ Los paquetes quedan en `releases/`.
 ## Créditos y licencia
 
 - Extensión original: [Younes Aassila](https://github.com/younesaassila).
-- Proxies: [Marc Gómez](https://github.com/zGato).
 
 Licencia [GPL-3.0](COPYING), la misma del original.

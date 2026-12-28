@@ -1,0 +1,62 @@
+name: Probar proxy
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "proxy/**"
+      - ".github/workflows/proxy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Debian ${{ matrix.debian }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: ["12", "13"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arrancar un Debian con systemd
+        run: |
+          docker build -t debian-systemd - <<EOF
+          FROM debian:${{ matrix.debian }}
+          RUN apt-get update && apt-get install -y systemd systemd-sysv
+          CMD ["/sbin/init"]
+          EOF
+          docker run -d --name servidor --privileged --cgroupns=host \
+            -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock \
+            --sysctl net.ipv6.conf.all.disable_ipv6=0 \
+            --sysctl net.ipv6.conf.default.disable_ipv6=0 \
+            -v "$PWD/proxy:/proxy:ro" debian-systemd
+          docker exec servidor timeout 60 sh -c \
+            'until systemctl is-system-running 2>/dev/null | grep -Eq "running|degraded"; do sleep 1; done'
+      - name: Instalar el proxy
+        run: |
+          docker exec servidor bash /proxy/instalar.sh | tee salida.txt
+          linea=$(grep -E '^rmpeadds:[0-9a-f]{32}@[0-9.]+:443$' salida.txt)
+          echo "PROXY=$linea" >> "$GITHUB_ENV"
+      - name: Comprobar qué deja pasar
+        run: bash proxy/probar.sh "$PROXY"
+      - name: Comprobar que solo usa IPv4
+        run: |
+          docker exec servidor grep -q ' lo$' /proc/net/if_inet6
+          docker exec servidor ss -Hltnp 'sport = :443' | tee puertos.txt
+          grep -q squid puertos.txt
+          ! grep -q '\[::\]' puertos.txt
+      - name: Repetir la instalación cambia la clave
+        run: |
+          docker exec servidor bash /proxy/instalar.sh > salida2.txt
+          nueva=$(grep -E '^rmpeadds:[0-9a-f]{32}@[0-9.]+:443$' salida2.txt)
+          test "$nueva" != "$PROXY"
+          bash proxy/probar.sh "$nueva"
+          codigo=$(curl -s -o /dev/null -w '%{http_connect}' -x "http://$PROXY" https://gql.twitch.tv/ || true)
+          test "$codigo" = 407
+      - name: Registro de Squid si algo falla
+        if: failure()
+        run: |
+          docker exec servidor journalctl -u squid --no-pager -n 80 || true
+          docker exec servidor tail -n 80 /var/log/squid/cache.log || true

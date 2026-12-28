@@ -1,4 +1,3 @@
-import isChromium from "../common/ts/isChromium";
 import type { State } from "./types";
 
 export default function getDefaultState() {
@@ -51,9 +50,7 @@ function getDefaultNormalProxies(): string[] {
 }
 
 function getDefaultOptimizedProxies(): string[] {
-  const optimizedProxies: string[] = isChromium
-    ? ["chromium.api.cdn-perfprod.com:2023"]
-    : ["firefox.api.cdn-perfprod.com:2023"];
+  const optimizedProxies: string[] = [];
   if (
     process.env.NODE_ENV === "development" &&
     process.env.DEV_OPTIMIZED_PROXIES
