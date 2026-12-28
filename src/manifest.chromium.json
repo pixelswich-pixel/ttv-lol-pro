@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Directo Limpio",
+  "name": "RMPEADDS LEGEND",
   "description": "Quita la mayoría de los anuncios de los directos de Twitch. Fork limpio de TTV LOL PRO.",
   "homepage_url": "https://github.com/pixelswich-pixel/ttv-lol-pro",
   "version": "2.6.3",
@@ -21,7 +21,7 @@
     "default_icon": {
       "128": "common/images/brand/icon.png"
     },
-    "default_title": "Directo Limpio",
+    "default_title": "RMPEADDS LEGEND",
     "default_popup": "popup/menu.html"
   },
   "content_scripts": [

@@ -1,4 +1,4 @@
-# Directo Limpio
+# RMPEADDS LEGEND
 
 Extensión para Chrome, Vivaldi y Firefox que quita la mayoría de los anuncios de los directos de Twitch.
 
@@ -26,7 +26,7 @@ El bloqueo funciona pasando algunas peticiones de Twitch por un proxy. Por defec
 
 ## Instalación
 
-1. Descarga el paquete `directo-limpio` de la última compilación en la pestaña Actions y descomprímelo. Dentro hay un `.zip` para cada navegador.
+1. Descarga el paquete `rmpeadds-legend` de la última compilación en la pestaña Actions y descomprímelo. Dentro hay un `.zip` para cada navegador.
 2. Quita cualquier otro bloqueador específico de Twitch.
 3. Instala la versión de tu navegador:
    - **Chrome y Vivaldi:** descomprime el `.zip` de Chromium, abre `chrome://extensions`, activa el modo de desarrollador y usa "Cargar descomprimida".

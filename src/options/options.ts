@@ -744,7 +744,7 @@ exportButtonElement.addEventListener("click", () => {
     whitelistedChannels: store.state.whitelistedChannels,
   };
   saveFile(
-    "directo-limpio_backup.json",
+    "rmpeadds-legend_backup.json",
     JSON.stringify(state, null, 2),
     "application/json"
   );
@@ -929,7 +929,7 @@ generateTwitchTabsReportButtonElement.addEventListener("click", async () => {
   report += "\n";
 
   saveFile(
-    "directo-limpio_tabs-report.txt",
+    "rmpeadds-legend_tabs-report.txt",
     report,
     "text/plain;charset=utf-8"
   );

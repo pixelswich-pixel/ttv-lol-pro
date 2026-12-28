@@ -4,8 +4,8 @@ export default class Logger {
 
   constructor(context?: string) {
     this._prefix = context
-      ? `[Directo Limpio] (${context})`
-      : "[Directo Limpio]";
+      ? `[RMPEADDS LEGEND] (${context})`
+      : "[RMPEADDS LEGEND]";
   }
 
   log(...data: any[]) {
