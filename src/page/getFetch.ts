@@ -14,10 +14,23 @@ import {
   videoWeaverHostRegex,
 } from "../common/ts/regexes";
 import { MessageType, ProxyRequestType } from "../types";
-import { BACKUP_PLAYER_TYPES, includesAd, removeAdSegments } from "./playlist";
+import {
+  includesAd,
+  parsePlaylist,
+  startWithDiscontinuity,
+  stringifyPlaylist,
+} from "./playlist";
 import type { PageState, PlaybackAccessToken, UsherManifest } from "./types";
 
 const NATIVE_FETCH = self.fetch;
+// Twitch limits ads per player type, so others might not have ads.
+const BACKUP_PLAYER_TYPES = [
+  "mobile_player",
+  "popout",
+  "embed",
+  "site",
+  "autoplay", // Limited to 360p.
+];
 const logger = new Logger("fetch");
 
 export default function getFetch(pageState: PageState): typeof fetch {
@@ -220,15 +233,6 @@ export default function getFetch(pageState: PageState): typeof fetch {
             "Not flagging *PlaybackAccessToken* request: not a livestream, is frontpage, or is whitelisted."
           );
           break graphqlReq;
-        }
-
-        // Ask for a player type that Twitch doesn't insert ads into.
-        if (isBlockingAdsWithoutProxy(pageState)) {
-          logger.log("Changing player type of *PlaybackAccessToken* request…");
-          tokenQueriesToProxy.forEach((query: any) => {
-            query.variables.playerType = BACKUP_PLAYER_TYPES[0];
-          });
-          init = { ...init, body: JSON.stringify(graphQlBody) };
         }
 
         const areIntegrityRequestsProxied = isRequestTypeProxied(
@@ -704,6 +708,7 @@ export default function getFetch(pageState: PageState): typeof fetch {
           consecutiveAdResponses: 0,
           consecutiveAdCooldown: 0,
           nextBackupSearchTimestamp: 0,
+          recording: null,
           deleted: false,
         });
       } else {
@@ -751,17 +756,19 @@ export default function getFetch(pageState: PageState): typeof fetch {
 
       //#region Ad replacement without proxy.
       if (isBlockingAdsWithoutProxy(pageState)) {
-        if (!responseIncludesAd || videoWeaverUrlsToNotProxy.has(url)) {
+        if (videoWeaverUrlsToNotProxy.has(url)) break weaverRes;
+        if (!responseIncludesAd) {
+          manifest.recording = null;
           break weaverRes;
         }
-        const adFreePlaylist = await findAdFreePlaylist(
+        const adFreePlaylist = await replaceAd(
           pageState,
           cachedUsherRequestUrl,
           manifest,
-          url
+          url,
+          responseBody
         );
-        // If all streams contain ads, the player waits for the ad to end.
-        return new Response(adFreePlaylist ?? removeAdSegments(responseBody), {
+        return new Response(adFreePlaylist, {
           status: response.status,
           statusText: response.statusText,
           headers: response.headers,
@@ -1492,8 +1499,175 @@ async function findAdFreePlaylist(
   }
   logger.warn("All player types contain ads.");
   manifest.replacementMap = previousReplacementMap;
-  manifest.nextBackupSearchTimestamp = Date.now() + 5000;
+  manifest.nextBackupSearchTimestamp = Date.now() + 10000;
   return null;
+}
+
+/**
+ * Fetches the recording (VOD) of the ongoing stream. Unlike the stream itself,
+ * it doesn't contain ads. Not all channels have one.
+ * @param channelName
+ * @returns A map of video quality to playlist URL, or `null` if unavailable.
+ */
+async function fetchRecording(
+  channelName: string | null
+): Promise<Map<string, string> | null> {
+  if (channelName == null) return null;
+  const fetchGraphQl = async (query: string, variables: any) => {
+    const response = await NATIVE_FETCH("https://gql.twitch.tv/gql", {
+      method: "POST",
+      headers: {
+        "Client-ID": "kimne78kx3ncx6brgo4mv6wki5h1ko",
+        "Content-Type": "text/plain; charset=UTF-8",
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+    return (await response.json())?.data;
+  };
+  try {
+    const videoData = await fetchGraphQl(
+      "query($login: String!) { user(login: $login) { stream { archiveVideo { id } } } }",
+      { login: channelName }
+    );
+    const videoId = videoData?.user?.stream?.archiveVideo?.id;
+    if (videoId == null) {
+      logger.log(`No recording found for channel '${channelName}'.`);
+      return null;
+    }
+    const tokenData = await fetchGraphQl(
+      'query($id: ID!) { videoPlaybackAccessToken(id: $id, params: { platform: "web", playerBackend: "mediaplayer", playerType: "site" }) { value signature } }',
+      { id: videoId }
+    );
+    const token = tokenData?.videoPlaybackAccessToken;
+    if (token == null) return null;
+    const usherUrl = new URL(`https://usher.ttvnw.net/vod/${videoId}.m3u8`);
+    usherUrl.search = new URLSearchParams({
+      allow_source: "true",
+      player_backend: "mediaplayer",
+      playlist_include_framerate: "true",
+      supported_codecs: "avc1",
+      sig: token.signature,
+      token: token.value,
+    }).toString();
+    const response = await NATIVE_FETCH(usherUrl);
+    if (response.status >= 400) {
+      logger.log(`Recording not available: HTTP ${response.status}.`);
+      return null;
+    }
+    return parseUsherManifest(await response.text());
+  } catch (error) {
+    logger.error("Failed to fetch recording:", error);
+    return null;
+  }
+}
+
+/**
+ * Replaces the ad of a Video Weaver playlist.
+ * @param pageState
+ * @param cachedUsherRequestUrl
+ * @param manifest
+ * @param assignedUrl
+ * @param responseBody
+ * @returns The playlist without ads.
+ */
+async function replaceAd(
+  pageState: PageState,
+  cachedUsherRequestUrl: string | null,
+  manifest: UsherManifest,
+  assignedUrl: string,
+  responseBody: string
+): Promise<string> {
+  const playlist = parsePlaylist(responseBody, assignedUrl);
+  const { mediaSequence, segments } = playlist;
+
+  // Find the last ad break: `segments.slice(adStart, adEnd)`.
+  let adEnd = segments.length;
+  while (adEnd > 0 && segments[adEnd - 1].isLive) adEnd--;
+  let adStart = adEnd;
+  while (adStart > 0 && !segments[adStart - 1].isLive) adStart--;
+  const segmentsAfterAd = segments.slice(adEnd);
+  const playlistAfterAd = stringifyPlaylist({
+    ...playlist,
+    mediaSequence: mediaSequence + adEnd,
+    segments: adEnd > 0 ? startWithDiscontinuity(segmentsAfterAd) : segments,
+  });
+
+  // Go back to the stream when the ad is over.
+  if (adEnd === 0 || segmentsAfterAd.length >= 2) {
+    if (manifest.recording != null) logger.log("Ad is over.");
+    manifest.recording = null;
+    return playlistAfterAd;
+  }
+
+  let segmentsBeforeAd = segments.slice(0, adStart);
+  const previousAdEnd = segmentsBeforeAd.map(s => s.isLive).lastIndexOf(false);
+  segmentsBeforeAd = segmentsBeforeAd.slice(previousAdEnd + 1);
+
+  // Play the recording during the ad.
+  manifest.recording ??= {
+    assignedMap: fetchRecording(manifest.channelName),
+    mediaSequence: mediaSequence + adStart,
+    startIndex: null,
+  };
+  const recording = manifest.recording;
+  const recordingMap = await recording.assignedMap;
+  if (recordingMap != null && recordingMap.size > 0) {
+    try {
+      const quality = [...manifest.assignedMap].find(
+        ([, url]) => url === assignedUrl
+      )?.[0];
+      const height = quality?.split("p", 1)[0];
+      const recordingUrl =
+        recordingMap.get(quality ?? "") ??
+        [...recordingMap].find(([key]) => key.startsWith(`${height}p`))?.[1] ??
+        [...recordingMap.values()][0];
+      const response = await NATIVE_FETCH(recordingUrl);
+      if (response.status >= 400) throw new Error(`HTTP ${response.status}`);
+      const recordingPlaylist = parsePlaylist(
+        await response.text(),
+        recordingUrl
+      );
+      if (recording.startIndex == null) {
+        logger.log("Playing recording during ad.");
+        recording.startIndex = Math.max(
+          0,
+          recordingPlaylist.segments.length - 2
+        );
+      }
+      return stringifyPlaylist({
+        header: playlist.header,
+        targetDuration: Math.max(
+          playlist.targetDuration,
+          recordingPlaylist.targetDuration
+        ),
+        mediaSequence: recording.mediaSequence - segmentsBeforeAd.length,
+        segments: [
+          ...segmentsBeforeAd,
+          ...startWithDiscontinuity(
+            recordingPlaylist.segments.slice(recording.startIndex)
+          ),
+        ],
+      });
+    } catch (error) {
+      logger.error("Failed to play recording:", error);
+    }
+  }
+
+  // Without recording, look for another stream without ads. If there is none,
+  // the player waits for the ad to end.
+  const adFreePlaylist = await findAdFreePlaylist(
+    pageState,
+    cachedUsherRequestUrl,
+    manifest,
+    assignedUrl
+  );
+  if (adFreePlaylist != null) return adFreePlaylist;
+  if (segmentsAfterAd.length > 0) return playlistAfterAd;
+  return stringifyPlaylist({
+    ...playlist,
+    mediaSequence: mediaSequence + adStart - segmentsBeforeAd.length,
+    segments: segmentsBeforeAd,
+  });
 }
 
 //#endregion

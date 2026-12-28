@@ -18,11 +18,11 @@ Cambios hechos el 28 de diciembre de 2026:
 
 ## Cómo bloquea
 
-Twitch mete los anuncios dentro del propio video, y decide si los pone según el tipo de reproductor que pide el directo. La extensión:
+Twitch mete los anuncios dentro del propio video del directo, pero no en la grabación que guarda mientras el canal está al aire. Cuando llega un anuncio, la extensión:
 
-1. Pide el directo con el tipo de reproductor que salió sin anuncios en las pruebas (`mobile_player`).
-2. Si aun así llega un anuncio, busca otra versión del mismo directo que no lo tenga y cambia a ella.
-3. Si todas lo tienen, quita el anuncio y el video espera a que termine.
+1. Muestra la grabación del mismo directo mientras dura el anuncio y después vuelve al vivo. La grabación va atrasada frente al vivo, así que se repite un trozo al empezar y se salta otro al volver.
+2. Si el canal no guarda grabación, busca otra versión del directo que no tenga el anuncio.
+3. Si no hay ninguna, quita el anuncio y el video espera a que termine.
 
 Depende de cómo funcione Twitch en cada momento, así que puede dejar de servir si Twitch lo cambia.
 
