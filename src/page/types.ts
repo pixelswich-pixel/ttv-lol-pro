@@ -32,7 +32,7 @@ export interface UsherManifest {
   consecutiveAdResponses: number; // Used to avoid infinite loops.
   consecutiveAdCooldown: number; // Used to avoid infinite loops.
   nextBackupSearchTimestamp: number; // Used to avoid searching for an ad-free stream too often.
-  recording: Recording | null; // Only set during ads.
+  recording: Recording | null; // Only set during ads and when they are announced.
   deleted: boolean; // Deletion flag for cleanup.
 }
 
@@ -41,7 +41,7 @@ export interface UsherManifest {
  */
 export interface Recording {
   assignedMap: Promise<Map<string, string> | null>; // Same as `UsherManifest.assignedMap`.
-  mediaSequence: number; // Media sequence number of the first replaced ad segment.
+  mediaSequence: number | null; // Media sequence number of the first replaced ad segment.
   startIndex: number | null; // Index of the first segment of the recording to play.
 }
 

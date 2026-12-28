@@ -20,7 +20,12 @@ import {
   startWithDiscontinuity,
   stringifyPlaylist,
 } from "./playlist";
-import type { PageState, PlaybackAccessToken, UsherManifest } from "./types";
+import type {
+  PageState,
+  PlaybackAccessToken,
+  Recording,
+  UsherManifest,
+} from "./types";
 
 const NATIVE_FETCH = self.fetch;
 // Twitch limits ads per player type, so others might not have ads.
@@ -757,10 +762,7 @@ export default function getFetch(pageState: PageState): typeof fetch {
       //#region Ad replacement without proxy.
       if (isBlockingAdsWithoutProxy(pageState)) {
         if (videoWeaverUrlsToNotProxy.has(url)) break weaverRes;
-        if (!responseIncludesAd) {
-          manifest.recording = null;
-          break weaverRes;
-        }
+        if (!responseIncludesAd && manifest.recording == null) break weaverRes;
         const adFreePlaylist = await replaceAd(
           pageState,
           cachedUsherRequestUrl,
@@ -1561,6 +1563,14 @@ async function fetchRecording(
   }
 }
 
+function createRecording(channelName: string | null): Recording {
+  return {
+    assignedMap: fetchRecording(channelName),
+    mediaSequence: null,
+    startIndex: null,
+  };
+}
+
 /**
  * Replaces the ad of a Video Weaver playlist.
  * @param pageState
@@ -1594,8 +1604,13 @@ async function replaceAd(
 
   // Go back to the stream when the ad is over.
   if (adEnd === 0 || segmentsAfterAd.length >= 2) {
-    if (manifest.recording != null) logger.log("Ad is over.");
-    manifest.recording = null;
+    if (adEnd === 0 && includesAd(responseBody)) {
+      // Ads are announced before their first segment.
+      manifest.recording ??= createRecording(manifest.channelName);
+    } else {
+      if (manifest.recording != null) logger.log("Ad is over.");
+      manifest.recording = null;
+    }
     return playlistAfterAd;
   }
 
@@ -1604,12 +1619,9 @@ async function replaceAd(
   segmentsBeforeAd = segmentsBeforeAd.slice(previousAdEnd + 1);
 
   // Play the recording during the ad.
-  manifest.recording ??= {
-    assignedMap: fetchRecording(manifest.channelName),
-    mediaSequence: mediaSequence + adStart,
-    startIndex: null,
-  };
+  manifest.recording ??= createRecording(manifest.channelName);
   const recording = manifest.recording;
+  recording.mediaSequence ??= mediaSequence + adStart;
   const recordingMap = await recording.assignedMap;
   if (recordingMap != null && recordingMap.size > 0) {
     try {
@@ -1634,6 +1646,15 @@ async function replaceAd(
           recordingPlaylist.segments.length - 2
         );
       }
+      const recordingSegments = recordingPlaylist.segments.slice(
+        recording.startIndex
+      );
+      // `#EXT-X-MAP` applies to all segments that follow and can't be unset.
+      if (recordingSegments.some(segment => segment.initSection == null)) {
+        segmentsBeforeAd = segmentsBeforeAd.filter(
+          segment => segment.initSection == null
+        );
+      }
       return stringifyPlaylist({
         header: playlist.header,
         targetDuration: Math.max(
@@ -1643,9 +1664,7 @@ async function replaceAd(
         mediaSequence: recording.mediaSequence - segmentsBeforeAd.length,
         segments: [
           ...segmentsBeforeAd,
-          ...startWithDiscontinuity(
-            recordingPlaylist.segments.slice(recording.startIndex)
-          ),
+          ...startWithDiscontinuity(recordingSegments),
         ],
       });
     } catch (error) {
@@ -1663,6 +1682,10 @@ async function replaceAd(
   );
   if (adFreePlaylist != null) return adFreePlaylist;
   if (segmentsAfterAd.length > 0) return playlistAfterAd;
+  if (segmentsBeforeAd.length === 0) {
+    // The player retries immediately when it receives an empty playlist.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
   return stringifyPlaylist({
     ...playlist,
     mediaSequence: mediaSequence + adStart - segmentsBeforeAd.length,
