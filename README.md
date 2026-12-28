@@ -12,20 +12,29 @@ Cambios hechos el 28 de diciembre de 2026:
 - Se eliminó el registro local de anuncios y la consulta a Twitch que identificaba al anunciante.
 - Se quitó de Firefox el permiso opcional de recogida de datos.
 - Se quitaron los enlaces de donación y de Discord.
-- Se quitaron los proxies de terceros que venían por defecto. Ahora se usa un proxy propio.
+- Se quitaron los proxies de terceros que venían por defecto.
+- Bloquea los anuncios sin proxy ni servidor.
 - La extensión tiene nombre e identificador propios, así que no se actualiza ni se mezcla con la original.
 
-El método de bloqueo es el mismo que el del original.
+## Cómo bloquea
+
+Twitch mete los anuncios dentro del propio video, y decide si los pone según el tipo de reproductor que pide el directo. La extensión:
+
+1. Pide el directo con el tipo de reproductor que salió sin anuncios en las pruebas (`mobile_player`).
+2. Si aun así llega un anuncio, busca otra versión del mismo directo que no lo tenga y cambia a ella.
+3. Si todas lo tienen, quita el anuncio y el video espera a que termine.
+
+Depende de cómo funcione Twitch en cada momento, así que puede dejar de servir si Twitch lo cambia.
 
 ## Qué no hace
 
 No quita los banners ni los anuncios de los videos grabados.
 
-## Proxy propio
+## Proxy propio (opcional)
 
-El bloqueo funciona pasando algunas peticiones de Twitch por un proxy que esté en un país donde Twitch no pone anuncios. La extensión no trae ninguno: **sin un proxy configurado no bloquea nada**.
+No hace falta para bloquear anuncios. Si se configura uno en las opciones, la extensión usa el método del proyecto original: pasa algunas peticiones de Twitch por ese proxy, que debe estar en un país donde Twitch no ponga anuncios.
 
-Para crear el tuyo hace falta un servidor con Debian 12 o 13 y una dirección IPv4 pública en uno de esos países. En el servidor, como `root`:
+Para crearlo hace falta un servidor con Debian 12 o 13 y una dirección IPv4 pública en uno de esos países. En el servidor, como `root`:
 
 ```sh
 wget https://raw.githubusercontent.com/pixelswich-pixel/ttv-lol-pro/limpio/proxy/instalar.sh
@@ -57,5 +66,6 @@ Los paquetes quedan en `releases/`.
 ## Créditos y licencia
 
 - Extensión original: [Younes Aassila](https://github.com/younesaassila).
+- La idea de cambiar de tipo de reproductor viene de [TwitchAdSolutions](https://github.com/pixeltris/TwitchAdSolutions).
 
 Licencia [GPL-3.0](COPYING), la misma del original.

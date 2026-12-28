@@ -14,6 +14,7 @@ import {
   videoWeaverHostRegex,
 } from "../common/ts/regexes";
 import { MessageType, ProxyRequestType } from "../types";
+import { BACKUP_PLAYER_TYPES, includesAd, removeAdSegments } from "./playlist";
 import type { PageState, PlaybackAccessToken, UsherManifest } from "./types";
 
 const NATIVE_FETCH = self.fetch;
@@ -50,7 +51,8 @@ export default function getFetch(pageState: PageState): typeof fetch {
               pageState,
               cachedPlaybackTokenRequestHeaders,
               cachedPlaybackTokenRequestBody,
-              message.isFlaggedRequestOverride
+              message.isFlaggedRequestOverride,
+              message.playerType
             );
           pageState.sendMessageToWorkerScripts({
             type: MessageType.NewPlaybackAccessTokenResponse,
@@ -220,6 +222,15 @@ export default function getFetch(pageState: PageState): typeof fetch {
           break graphqlReq;
         }
 
+        // Ask for a player type that Twitch doesn't insert ads into.
+        if (isBlockingAdsWithoutProxy(pageState)) {
+          logger.log("Changing player type of *PlaybackAccessToken* request…");
+          tokenQueriesToProxy.forEach((query: any) => {
+            query.variables.playerType = BACKUP_PLAYER_TYPES[0];
+          });
+          init = { ...init, body: JSON.stringify(graphQlBody) };
+        }
+
         const areIntegrityRequestsProxied = isRequestTypeProxied(
           ProxyRequestType.GraphQLIntegrity,
           {
@@ -234,9 +245,9 @@ export default function getFetch(pageState: PageState): typeof fetch {
         );
         let willFailIntegrityCheckIfProxied =
           isIntegrityHeaderRequest && !areIntegrityRequestsProxied;
-        const shouldFlagRequest = isRequestTypeProxied(
-          ProxyRequestType.GraphQLToken,
-          {
+        const shouldFlagRequest =
+          hasProxies(pageState) &&
+          isRequestTypeProxied(ProxyRequestType.GraphQLToken, {
             isChromium: pageState.isChromium,
             optimizedProxiesEnabled:
               pageState.state?.optimizedProxiesEnabled ?? true,
@@ -244,8 +255,7 @@ export default function getFetch(pageState: PageState): typeof fetch {
             customPassport: pageState.state?.customPassportEnabled
               ? pageState.state.customPassport
               : null,
-          }
-        );
+          });
         const shouldOverrideRequest =
           pageState.state?.anonymousMode === true ||
           (shouldFlagRequest && willFailIntegrityCheckIfProxied);
@@ -350,9 +360,9 @@ export default function getFetch(pageState: PageState): typeof fetch {
       //#region GraphQL integrity requests.
       if (isIntegrityRequest || isIntegrityHeaderRequest) {
         await waitForStore(pageState);
-        const shouldFlagRequest = isRequestTypeProxied(
-          ProxyRequestType.GraphQLIntegrity,
-          {
+        const shouldFlagRequest =
+          hasProxies(pageState) &&
+          isRequestTypeProxied(ProxyRequestType.GraphQLIntegrity, {
             isChromium: pageState.isChromium,
             optimizedProxiesEnabled:
               pageState.state?.optimizedProxiesEnabled ?? true,
@@ -360,8 +370,7 @@ export default function getFetch(pageState: PageState): typeof fetch {
             customPassport: pageState.state?.customPassportEnabled
               ? pageState.state.customPassport
               : null,
-          }
-        );
+          });
         if (shouldFlagRequest) {
           if (isIntegrityRequest) {
             logger.debug("Flagging GraphQL integrity request…");
@@ -398,15 +407,17 @@ export default function getFetch(pageState: PageState): typeof fetch {
         break usherReq;
       }
 
-      const shouldFlagRequest = isRequestTypeProxied(ProxyRequestType.Usher, {
-        isChromium: pageState.isChromium,
-        optimizedProxiesEnabled:
-          pageState.state?.optimizedProxiesEnabled ?? true,
-        passportLevel: pageState.state?.passportLevel ?? 0,
-        customPassport: pageState.state?.customPassportEnabled
-          ? pageState.state.customPassport
-          : null,
-      });
+      const shouldFlagRequest =
+        hasProxies(pageState) &&
+        isRequestTypeProxied(ProxyRequestType.Usher, {
+          isChromium: pageState.isChromium,
+          optimizedProxiesEnabled:
+            pageState.state?.optimizedProxiesEnabled ?? true,
+          passportLevel: pageState.state?.passportLevel ?? 0,
+          customPassport: pageState.state?.customPassportEnabled
+            ? pageState.state.customPassport
+            : null,
+        });
       const shouldOverrideRequest = pageState.state?.anonymousMode === true;
       if (shouldOverrideRequest) {
         logger.log("Overriding Usher request…");
@@ -476,9 +487,9 @@ export default function getFetch(pageState: PageState): typeof fetch {
 
       // Flag first request to each Video Weaver URL.
       await waitForStore(pageState);
-      const shouldFlagRequest = isRequestTypeProxied(
-        ProxyRequestType.VideoWeaver,
-        {
+      const shouldFlagRequest =
+        hasProxies(pageState) &&
+        isRequestTypeProxied(ProxyRequestType.VideoWeaver, {
           isChromium: pageState.isChromium,
           optimizedProxiesEnabled:
             pageState.state?.optimizedProxiesEnabled ?? true,
@@ -486,8 +497,7 @@ export default function getFetch(pageState: PageState): typeof fetch {
           customPassport: pageState.state?.customPassportEnabled
             ? pageState.state.customPassport
             : null,
-        }
-      );
+        });
       const proxiedCount = videoWeaverUrlsProxiedCount.get(videoWeaverUrl) ?? 0;
       if (shouldFlagRequest && proxiedCount < 1) {
         videoWeaverUrlsProxiedCount.set(videoWeaverUrl, proxiedCount + 1);
@@ -693,6 +703,7 @@ export default function getFetch(pageState: PageState): typeof fetch {
           replacementMap: null,
           consecutiveAdResponses: 0,
           consecutiveAdCooldown: 0,
+          nextBackupSearchTimestamp: 0,
           deleted: false,
         });
       } else {
@@ -734,10 +745,29 @@ export default function getFetch(pageState: PageState): typeof fetch {
 
       // Check if response contains an ad.
       responseBody ??= await readResponseBody();
-      const responseBodyLower = responseBody.toLowerCase();
-      const responseIncludesAd = responseBodyLower.includes("stitched-ad");
+      const responseIncludesAd = includesAd(responseBody);
       if (responseIncludesAd) logger.log("Ad detected.");
       await waitForStore(pageState);
+
+      //#region Ad replacement without proxy.
+      if (isBlockingAdsWithoutProxy(pageState)) {
+        if (!responseIncludesAd || videoWeaverUrlsToNotProxy.has(url)) {
+          break weaverRes;
+        }
+        const adFreePlaylist = await findAdFreePlaylist(
+          pageState,
+          cachedUsherRequestUrl,
+          manifest,
+          url
+        );
+        // If all streams contain ads, the player waits for the ad to end.
+        return new Response(adFreePlaylist ?? removeAdSegments(responseBody), {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+      }
+      //#endregion
 
       //#region Ad replacement.
       if (
@@ -919,6 +949,21 @@ async function waitForStore(pageState: PageState) {
   } catch (error) {
     logger.error("Failed to get store state:", error);
   }
+}
+
+function hasProxies(pageState: PageState): boolean {
+  const proxies =
+    (pageState.state?.optimizedProxiesEnabled ?? true)
+      ? pageState.state?.optimizedProxies
+      : pageState.state?.normalProxies;
+  return proxies != null && proxies.length > 0;
+}
+
+function isBlockingAdsWithoutProxy(pageState: PageState): boolean {
+  return (
+    !hasProxies(pageState) &&
+    pageState.state?.userExperienceMode !== "unlockBestQuality"
+  );
 }
 
 function isChannelWhitelisted(
@@ -1127,18 +1172,21 @@ function getDefaultPlaybackAccessTokenQueryAndHeaders(
  * Returns a PlaybackAccessToken request that can be used when Twitch doesn't send one.
  * @param channel
  * @param anonymousMode
+ * @param playerType
  * @returns
  */
 function getDefaultPlaybackAccessTokenRequest(
   channel: string | null = null,
-  anonymousMode: boolean = false
+  anonymousMode: boolean = false,
+  playerType?: string
 ): Request | null {
   // We can use `location.href` because we're in the page script.
   const channelName = channel ?? findChannelFromTwitchTvUrl(location.href);
   if (!channelName) return null;
   const { query, headersMap } = getDefaultPlaybackAccessTokenQueryAndHeaders(
     channelName,
-    anonymousMode
+    anonymousMode,
+    playerType
   );
   return new Request("https://gql.twitch.tv/gql", {
     method: "POST",
@@ -1153,19 +1201,22 @@ function getDefaultPlaybackAccessTokenRequest(
  * @param cachedPlaybackTokenRequestHeaders
  * @param cachedPlaybackTokenRequestBody
  * @param isFlaggedRequestOverride
+ * @param playerType
  * @returns
  */
 async function fetchReplacementPlaybackAccessToken(
   pageState: PageState,
   cachedPlaybackTokenRequestHeaders: Map<string, string> | null,
   cachedPlaybackTokenRequestBody: string | null,
-  isFlaggedRequestOverride?: boolean
+  isFlaggedRequestOverride?: boolean,
+  playerType?: string
 ): Promise<PlaybackAccessToken | null> {
   // Not using the cached request because we'd need to check if integrity requests are proxied.
   try {
     let request = getDefaultPlaybackAccessTokenRequest(
       null,
-      pageState.state?.anonymousMode === true
+      pageState.state?.anonymousMode === true,
+      playerType
     );
     if (request == null) return null;
     const isFlaggedRequest =
@@ -1318,13 +1369,15 @@ function parseUsherManifest(manifest: string): Map<string, string> | null {
  * @param cachedUsherRequestUrl
  * @param manifest
  * @param isFlaggedRequestOverride
+ * @param playerType
  * @returns
  */
 async function updateVideoWeaverReplacementMap(
   pageState: PageState,
   cachedUsherRequestUrl: string | null,
   manifest: UsherManifest,
-  isFlaggedRequestOverride?: boolean
+  isFlaggedRequestOverride?: boolean,
+  playerType?: string
 ): Promise<string[]> {
   logger.log("Getting replacement Video Weaver URLs…");
   try {
@@ -1335,6 +1388,7 @@ async function updateVideoWeaverReplacementMap(
         {
           type: MessageType.NewPlaybackAccessToken,
           isFlaggedRequestOverride,
+          playerType,
         },
         MessageType.NewPlaybackAccessTokenResponse
       );
@@ -1388,6 +1442,58 @@ async function updateVideoWeaverReplacementMap(
   } catch (error) {
     throw new Error(`Failed to get replacement Video Weaver URLs: ${error}`);
   }
+}
+
+/**
+ * Looks for a stream without ads by trying different player types, and makes it
+ * the replacement for the assigned one.
+ * @param pageState
+ * @param cachedUsherRequestUrl
+ * @param manifest
+ * @param assignedUrl
+ * @returns The ad-free playlist, or `null` if all streams contain ads.
+ */
+async function findAdFreePlaylist(
+  pageState: PageState,
+  cachedUsherRequestUrl: string | null,
+  manifest: UsherManifest,
+  assignedUrl: string
+): Promise<string | null> {
+  if (Date.now() < manifest.nextBackupSearchTimestamp) return null;
+  manifest.nextBackupSearchTimestamp = Infinity; // Only one search at a time.
+
+  const quality = [...manifest.assignedMap].find(
+    ([, url]) => url === assignedUrl
+  )?.[0];
+  const previousReplacementMap = manifest.replacementMap;
+  for (const playerType of BACKUP_PLAYER_TYPES) {
+    try {
+      const urls = await updateVideoWeaverReplacementMap(
+        pageState,
+        cachedUsherRequestUrl,
+        manifest,
+        false,
+        playerType
+      );
+      const url = manifest.replacementMap?.get(quality ?? "") ?? urls[0];
+      const response = await NATIVE_FETCH(url);
+      if (response.status >= 400) continue;
+      const playlist = await response.text();
+      if (includesAd(playlist)) {
+        logger.log(`Player type '${playerType}' contains ads.`);
+        continue;
+      }
+      logger.log(`Ad replaced using player type '${playerType}'.`);
+      manifest.nextBackupSearchTimestamp = 0;
+      return playlist;
+    } catch (error) {
+      logger.error(error);
+    }
+  }
+  logger.warn("All player types contain ads.");
+  manifest.replacementMap = previousReplacementMap;
+  manifest.nextBackupSearchTimestamp = Date.now() + 5000;
+  return null;
 }
 
 //#endregion

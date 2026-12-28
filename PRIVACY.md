@@ -6,9 +6,9 @@ Ninguno. La extensión no envía telemetría ni guarda un registro de anuncios. 
 
 ## Proxies
 
-Algunas peticiones de Twitch pasan por un proxy. Van cifradas con HTTPS, así que el proxy no puede leer ni modificar su contenido, pero sí ve la dirección IP del usuario y los dominios a los que se conecta.
+La extensión no usa ningún proxy por defecto. Si el usuario configura uno, algunas peticiones de Twitch pasan por él. Van cifradas con HTTPS, así que el proxy no puede leer ni modificar su contenido, pero sí ve la dirección IP del usuario y los dominios a los que se conecta.
 
-La extensión no trae ningún proxy: solo usa los que configure el usuario. El que se crea con [`proxy/instalar.sh`](proxy/instalar.sh) no guarda registro de accesos.
+El proxy que se crea con [`proxy/instalar.sh`](proxy/instalar.sh) no guarda registro de accesos.
 
 ## Consultas DNS
 

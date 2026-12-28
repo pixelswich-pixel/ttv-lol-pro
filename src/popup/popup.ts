@@ -15,7 +15,6 @@ import type { State } from "../store/types";
 import type { StreamStatus } from "../types";
 
 //#region HTML Elements
-const warningBannerElement = $("#warning-banner") as HTMLDivElement;
 const streamStatusElement = $("#stream-status") as HTMLDivElement;
 const proxiedElement = $("#proxied") as HTMLDivElement;
 const channelNameElement = $("#channel-name") as HTMLHeadingElement;
@@ -40,9 +39,6 @@ async function main() {
   const proxies = store.state.optimizedProxiesEnabled
     ? store.state.optimizedProxies
     : store.state.normalProxies;
-  if (proxies.length === 0) {
-    setWarningBanner("noProxies");
-  }
   const proxyInfoArray = proxies.map(getProxyInfoFromUrl);
   const shouldShowCopyCredentialsButton =
     isChromium &&
@@ -79,23 +75,6 @@ async function main() {
   );
 }
 
-function setWarningBanner(type: "noProxies") {
-  // Clear existing content.
-  warningBannerElement.innerHTML = "";
-  warningBannerElement.style.display = "none";
-
-  switch (type) {
-    case "noProxies":
-      warningBannerElement.innerHTML = /*html*/ `
-        <h3 class="warning-banner-title">Twitch ads are not being blocked!</h3>
-        No proxies have been added to the extension. Add proxies in the
-        <a href="../options/page.html" target="_blank" class="warning-banner-link">options page</a>.
-      `;
-      warningBannerElement.style.display = "block";
-      break;
-  }
-}
-
 function setStreamStatusElement(channelName: string) {
   const channelNameLower = channelName.toLowerCase();
   const isWhitelisted = isChannelWhitelisted(channelNameLower);
@@ -115,8 +94,16 @@ function setProxyStatus(
   isWhitelisted: boolean,
   status: StreamStatus
 ) {
+  const proxies = store.state.optimizedProxiesEnabled
+    ? store.state.optimizedProxies
+    : store.state.normalProxies;
   // Proxied
-  if (status.proxied) {
+  if (proxies.length === 0 && !isWhitelisted && !status.reason) {
+    proxiedElement.classList.remove("error");
+    proxiedElement.classList.remove("idle");
+    proxiedElement.classList.add("success");
+    proxiedElement.title = "Blocking ads without proxy";
+  } else if (status.proxied) {
     proxiedElement.classList.remove("error");
     proxiedElement.classList.remove("idle");
     proxiedElement.classList.add("success");

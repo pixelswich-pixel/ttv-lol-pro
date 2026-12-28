@@ -26,6 +26,11 @@ export function updateProxySettings(requestFilter?: ProxyRequestType[]) {
   const proxies = optimizedProxiesEnabled
     ? store.state.optimizedProxies
     : store.state.normalProxies;
+  if (proxies.length === 0) {
+    // Ads are blocked without proxy, leave the browser's proxy settings alone.
+    if (store.state.chromiumProxyActive) clearProxySettings();
+    return;
+  }
   const proxyInfoString = getProxyInfoStringFromUrls(proxies);
 
   const getRequestParams = (requestType: ProxyRequestType) => ({

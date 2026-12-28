@@ -29,6 +29,11 @@ export default async function onResponseStarted(
   const host = getHostFromUrl(details.url);
   if (!host) return;
 
+  const proxies = store.state.optimizedProxiesEnabled
+    ? store.state.optimizedProxies
+    : store.state.normalProxies;
+  if (proxies.length === 0) return; // Ads are blocked without proxy.
+
   let proxy: string | null = null;
   let errorMessage: string | null = null;
   try {

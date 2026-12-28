@@ -31,6 +31,7 @@ export interface UsherManifest {
   replacementMap: Map<string, string> | null; // Same as above, but with new URLs.
   consecutiveAdResponses: number; // Used to avoid infinite loops.
   consecutiveAdCooldown: number; // Used to avoid infinite loops.
+  nextBackupSearchTimestamp: number; // Used to avoid searching for an ad-free stream too often.
   deleted: boolean; // Deletion flag for cleanup.
 }
 
