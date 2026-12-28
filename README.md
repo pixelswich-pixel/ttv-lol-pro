@@ -1,136 +1,50 @@
-<h1 align="center">
-  <img alt="Icon" src="https://raw.githubusercontent.com/younesaassila/ttv-lol-pro/refs/heads/v2/src/common/images/brand/icon.png" height="100" width="100" />
-  <br />
-  TTV LOL PRO
-  <br />
-</h1>
+# Directo Limpio
 
-<div align="center">
-  <a href="https://github.com/younesaassila/ttv-lol-pro/issues">
-    <img
-      alt="GitHub issues"
-      src="https://img.shields.io/github/issues/younesaassila/ttv-lol-pro"
-    />
-  </a>
-  <a href="https://github.com/younesaassila/ttv-lol-pro/stargazers">
-    <img
-      alt="GitHub stars"
-      src="https://img.shields.io/github/stars/younesaassila/ttv-lol-pro"
-    />
-  </a>
-  <a
-    href="https://chrome.google.com/webstore/detail/ttv-lol-pro/bpaoeijjlplfjbagceilcgbkcdjbomjd"
-  >
-    <img
-      alt="Chrome Web Store"
-      src="https://img.shields.io/chrome-web-store/users/bpaoeijjlplfjbagceilcgbkcdjbomjd"
-    />
-  </a>
-  <a href="https://addons.mozilla.org/addon/ttv-lol-pro/">
-    <img alt="Mozilla Add-on" src="https://img.shields.io/amo/dw/ttv-lol-pro" />
-  </a>
-</div>
+Extensión para Chrome, Vivaldi y Firefox que quita la mayoría de los anuncios de los directos de Twitch.
 
-<div align="center">
-  <a href="https://discord.ttvlolpro.com/">
-    <img
-      alt="Discord server"
-      src="https://dcbadge.limes.pink/api/server/AmtFTPwsyH"
-    />
-  </a>
-</div>
+Es un fork modificado de [TTV LOL PRO](https://github.com/younesaassila/ttv-lol-pro) 2.6.3 (commit `c658123`).
 
-<br />
+## Qué cambia frente al original
 
-<div align="center">
-  <a
-    href="https://chrome.google.com/webstore/detail/ttv-lol-pro/bpaoeijjlplfjbagceilcgbkcdjbomjd"
-  >
-    <img
-      alt="Chrome Web Store"
-      src="https://raw.githubusercontent.com/younesaassila/ttv-lol-pro/refs/heads/v2/src/common/images/badges/chrome_web_store.png"
-      height="50"
-    />
-  </a>
-  <a href="https://addons.mozilla.org/addon/ttv-lol-pro/">
-    <img
-      alt="Firefox Add-ons"
-      src="https://raw.githubusercontent.com/younesaassila/ttv-lol-pro/refs/heads/v2/src/common/images/badges/firefox_addons.png"
-      height="50"
-    />
-  </a>
-</div>
+Cambios hechos el 28 de diciembre de 2026:
 
-<br />
+- Se eliminó el código que enviaba registros a `perfprod.com` y el permiso para conectarse a esa dirección.
+- Se eliminó el registro local de anuncios y la consulta a Twitch que identificaba al anunciante.
+- Se quitó de Firefox el permiso opcional de recogida de datos.
+- Se quitaron los enlaces de donación y de Discord.
+- La extensión tiene nombre e identificador propios, así que no se actualiza ni se mezcla con la original.
 
-> [!NOTE]
-> Looking for TTV LOL PRO v1? [Click here](https://github.com/younesaassila/ttv-lol-pro/tree/v1).
+El método de bloqueo es el mismo que el del original.
 
-TTV LOL PRO removes most livestream ads from Twitch.
+## Qué no hace
 
-TTV LOL PRO is a fork of TTV LOL that:
+No quita los banners ni los anuncios de los videos grabados.
 
-- uses an improved ad blocking method,
-- uses standard HTTP proxies (thus improving proxy compatibility and your privacy),
-- adds a stream status widget to the popup,
-- lets you whitelist channels,
-- lets you use your own proxies.
+## Proxies
 
-TTV LOL PRO does not remove banner ads, nor does it remove ads from VODs. Please use [uBlock Origin](https://ublockorigin.com/) alongside TTV LOL PRO. Without it, we can't guarantee the effectiveness of the extension.
+El bloqueo funciona pasando algunas peticiones de Twitch por un proxy. Por defecto se usan los del proyecto original (`cdn-perfprod.com`). Se pueden cambiar por otros en las opciones de la extensión. Más detalles en [PRIVACY.md](PRIVACY.md).
 
-Any questions? Please read the [wiki](https://wiki.ttvlolpro.com/) first.
+## Instalación
 
-## Screenshots
+1. Descarga el paquete `directo-limpio` de la última compilación en la pestaña Actions y descomprímelo. Dentro hay un `.zip` para cada navegador.
+2. Quita cualquier otro bloqueador específico de Twitch.
+3. Instala la versión de tu navegador:
+   - **Chrome y Vivaldi:** descomprime el `.zip` de Chromium, abre `chrome://extensions`, activa el modo de desarrollador y usa "Cargar descomprimida".
+   - **Firefox:** abre `about:debugging#/runtime/this-firefox` y usa "Cargar complemento temporal". Se pierde al cerrar Firefox, porque el paquete no está firmado por Mozilla.
 
-<details>
-  <summary>Popup (Firefox)</summary>
-  <div align="center">
-    <img
-      alt="Popup (Firefox)"
-      src="https://github.com/younesaassila/ttv-lol-pro/assets/47226184/722b2e22-50b0-4fc7-bd7b-61be2e1b592d"
-      height="550"
-    />
-  </div>
-</details>
+## Compilar
 
-<details>
-  <summary>Options page (Firefox)</summary>
-  <div align="center">
-    <img
-      alt="Options page (Firefox)"
-      src="https://github.com/younesaassila/ttv-lol-pro/assets/47226184/83d96fcf-a8b1-4193-9dbe-232bf9d99529"
-      height="550"
-    />
-  </div>
-</details>
+```sh
+npm ci
+npm run zip:chromium
+npm run zip:firefox
+```
 
-## Installation
+Los paquetes quedan en `releases/`.
 
-> [!WARNING]
-> Please remove any other Twitch-specific ad blocker (this includes the [VAFT](https://github.com/pixeltris/TwitchAdSolutions#scripts) script). [uBlock Origin](https://ublockorigin.com/) is recommended as it is a general-purpose ad blocker. Please clear your browser's cache after installing the extension.
+## Créditos y licencia
 
-### Chrome Web Store
+- Extensión original: [Younes Aassila](https://github.com/younesaassila).
+- Proxies: [Marc Gómez](https://github.com/zGato).
 
-Download the extension from the [Chrome Web Store](https://chrome.google.com/webstore/detail/ttv-lol-pro/bpaoeijjlplfjbagceilcgbkcdjbomjd).
-
-### Firefox Add-ons
-
-Download the extension from [Firefox Add-ons](https://addons.mozilla.org/addon/ttv-lol-pro/).
-
-### Manual installation
-
-1. Download the version for your browser under the "Assets" section of the [latest release](https://github.com/younesaassila/ttv-lol-pro/releases).
-
-1. - **Chrome _(Permanent)_:** Unzip > Go to `chrome://extensions` > Enable developer mode > Load unpacked
-   - **Firefox all editions _(Temporary)_:** Go to `about:debugging#/runtime/this-firefox` > Load Temporary Add-on
-   - **[Firefox Developer Edition](https://www.mozilla.org/en-US/firefox/developer/) _(Permanent)_:** Go to `about:config` > Set `xpinstall.signatures.required` to `false` > Extensions page > Gear > Install Add-on From File
-
-## Contributing
-
-Contributions are welcome! Please read the [contributing guidelines](CONTRIBUTING.md).
-
-## Credits
-
-Extension maintained by [Younes Aassila (@younesaassila)](https://github.com/younesaassila) [ [GitHub Sponsors](https://github.com/sponsors/younesaassila) ]
-
-Proxies maintained by [Marc Gómez (@zGato)](https://github.com/zGato) [ [Ko-fi](https://ko-fi.com/zGato) | [GitHub Sponsors](https://github.com/sponsors/zGato) ]
+Licencia [GPL-3.0](COPYING), la misma del original.

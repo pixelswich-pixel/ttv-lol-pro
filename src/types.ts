@@ -21,29 +21,6 @@ export interface ProxyInfo {
   connectionIsolationKey?: string;
 }
 
-export interface AdLogEntry {
-  timestamp: number;
-  channelName: string | null;
-  videoWeaverUrl: string;
-  rawLine: string;
-  parsedLine?: {
-    adRollType: "PREROLL" | "MIDROLL";
-    adUrl: string;
-    adUrlHighlight?: string;
-    adClickTrackingUrl: string;
-    adClickTrackingUrlHighlight?: string;
-    adLineItemId: string;
-    adCommercialId?: string;
-    adDsaAdvertiserId?: string;
-    adDsaCampaignId?: string;
-  };
-  adIdentity?: {
-    advertiserName: string;
-    payerName: string;
-    isIdentityVerified: boolean;
-  } | null;
-}
-
 export interface StreamStatus {
   proxied: boolean;
   proxyHost?: string;
@@ -95,7 +72,6 @@ export const enum MessageType {
   NewPlaybackAccessToken = "TLP_NewPlaybackAccessToken",
   NewPlaybackAccessTokenResponse = "TLP_NewPlaybackAccessTokenResponse",
   ChannelSubStatusChange = "TLP_ChannelSubStatusChange",
-  UpdateAdLog = "TLP_UpdateAdLog",
   ClearStats = "TLP_ClearStats",
   ExtensionError = "TLP_ExtensionError",
 }

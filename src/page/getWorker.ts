@@ -58,7 +58,7 @@ export default function getWorker(pageState: PageState): typeof Worker | null {
       try {
         importScripts('${pageState.params.workerScriptURL}');
       } catch (error) {
-        console.error('[TTV LOL PRO] (getWorker) Failed to load script: ${
+        console.error('[Directo Limpio] (getWorker) Failed to load script: ${
           pageState.params.workerScriptURL
         }:', error);
       }
@@ -72,7 +72,7 @@ export default function getWorker(pageState: PageState): typeof Worker | null {
       try {
         importScripts('${newScriptURL}');
       } catch (error) {
-        console.warn('[TTV LOL PRO] (getWorker) Failed to wrap script: ${newScriptURL}:', error);
+        console.warn('[Directo Limpio] (getWorker) Failed to wrap script: ${newScriptURL}:', error);
         ${newScript}
       }
     `;

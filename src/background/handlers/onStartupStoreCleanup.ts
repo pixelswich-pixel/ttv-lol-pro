@@ -12,13 +12,6 @@ export default function onStartupStoreCleanup(): void {
   if (store.readyState !== "complete")
     return store.addEventListener("load", () => onStartupStoreCleanup());
 
-  store.state.adLog = store.state.adLog.filter(
-    entry => Date.now() - entry.timestamp < 1000 * 60 * 60 * 24 * 7 // 7 days
-  );
-  const maxAdLogEntries = 100;
-  if (store.state.adLog.length > maxAdLogEntries) {
-    store.state.adLog.splice(0, store.state.adLog.length - maxAdLogEntries);
-  }
   store.state.chromiumProxyActive = false;
   store.state.dnsResponses = [];
   store.state.openedTwitchTabs = [];

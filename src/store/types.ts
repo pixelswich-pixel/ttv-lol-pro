@@ -1,6 +1,5 @@
 import type { Tabs } from "webextension-polyfill";
 import type {
-  AdLogEntry,
   DnsResponse,
   PassportConfig,
   StreamStatus,
@@ -13,9 +12,6 @@ export type StorageAreaName = "local" | "managed" | "sync";
 
 export interface State {
   activeChannelSubscriptions: string[];
-  adLog: AdLogEntry[];
-  adLogEnabled: boolean;
-  adLogLastSent: number;
   allowOtherProxyProtocols: boolean;
   anonymousMode: boolean;
   chromiumProxyActive: boolean;

@@ -8,11 +8,6 @@ export default function onInstalled(
   if (store.readyState !== "complete")
     return store.addEventListener("load", () => onInstalled(details));
 
-  if (details.reason === "update") {
-    // Remove ad log entries from previous versions.
-    store.state.adLog = store.state.adLog.filter(entry => "rawLine" in entry);
-  }
-
   // Open the setup page on first install.
   const isDevelopment = process.env.NODE_ENV === "development";
   if (!isDevelopment && details.reason === "install") {

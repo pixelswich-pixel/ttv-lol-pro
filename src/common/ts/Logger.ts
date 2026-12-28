@@ -3,7 +3,9 @@ export default class Logger {
   private _debugOnceKeys: Set<string> = new Set();
 
   constructor(context?: string) {
-    this._prefix = context ? `[TTV LOL PRO] (${context})` : "[TTV LOL PRO]";
+    this._prefix = context
+      ? `[Directo Limpio] (${context})`
+      : "[Directo Limpio]";
   }
 
   log(...data: any[]) {

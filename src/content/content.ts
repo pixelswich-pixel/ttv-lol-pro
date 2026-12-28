@@ -1,6 +1,5 @@
 import workerScriptURL from "url:../page/worker.ts";
 import browser, { Storage } from "webextension-polyfill";
-import { resolveAdIdentity } from "../common/ts/adLog";
 import findChannelFromTwitchTvUrl from "../common/ts/findChannelFromTwitchTvUrl";
 import generateRandomString from "../common/ts/generateRandomString";
 import isChannelWhitelisted from "../common/ts/isChannelWhitelisted";
@@ -85,7 +84,6 @@ function onStoreChange(changes: Record<string, Storage.StorageChange>) {
   // This is mainly to reduce the amount of messages sent to the page script.
   // (Also to reduce the number of console logs.)
   const ignoredKeys: (keyof State)[] = [
-    "adLog",
     "dnsResponses",
     "openedTwitchTabs",
     "streamStatuses",
@@ -222,43 +220,6 @@ async function onPageMessage(event: MessageEvent) {
         }
       }
     }
-  }
-  // ---
-  else if (message.type === MessageType.UpdateAdLog) {
-    const isDuplicate = store.state.adLog.some(entry => {
-      if (entry.channelName !== message.channelName) return false;
-      if (message.timestamp - entry.timestamp >= 60000) {
-        return false; // Entry is too old to be a duplicate (more than 1 minute).
-      }
-      if (entry.parsedLine != null && message.parsedLine != null) {
-        if (
-          entry.parsedLine.adCommercialId != null &&
-          message.parsedLine.adCommercialId != null
-        ) {
-          return (
-            entry.parsedLine.adCommercialId ===
-            message.parsedLine.adCommercialId
-          );
-        }
-        return (
-          entry.parsedLine.adLineItemId === message.parsedLine.adLineItemId
-        );
-      }
-      return entry.videoWeaverUrl === message.videoWeaverUrl;
-    });
-    if (isDuplicate) return;
-    store.state.adLog.push({
-      timestamp: message.timestamp,
-      channelName: message.channelName,
-      videoWeaverUrl: message.videoWeaverUrl,
-      rawLine: message.rawLine,
-      parsedLine: message.parsedLine,
-    });
-    await resolveAdIdentity(store.state.adLog.length - 1, 3000);
-    logger.log(
-      `Ad log updated (${store.state.adLog.length} entries):`,
-      store.state.adLog[store.state.adLog.length - 1]
-    );
   }
   // ---
   else if (message.type === MessageType.ClearStats) {

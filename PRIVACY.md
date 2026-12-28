@@ -1,19 +1,15 @@
-# Privacy policy
+# Política de privacidad
 
-## Proxy Services & Data Security
+## Datos que recoge la extensión
 
-TTV LOL PRO routes certain Twitch requests through proxy servers using industry-standard protocols[^1]. Due to HTTPS encryption, the actual content of these requests remains unreadable and unmodifiable by the proxies. However, the proxies can still see the domain names associated with the requests.
+Ninguno. La extensión no envía telemetría ni guarda un registro de anuncios. Los ajustes y el estado de los directos se guardan solo en el navegador.
 
-## Default Proxy Logging
+## Proxies
 
-TTV LOL PRO includes default proxies that redirect Twitch traffic through ad-free regions. To prevent abuse and ensure service quality, these proxies may temporarily log IP addresses for up to 24 hours. These logs are strictly for security and operational purposes and are never sold or shared with third parties.
+Algunas peticiones de Twitch pasan por un proxy. Van cifradas con HTTPS, así que el proxy no puede leer ni modificar su contenido, pero sí ve la dirección IP del usuario y los dominios a los que se conecta.
 
-## Third-Party Proxy Use
+Los proxies por defecto son los de TTV LOL PRO, ajenos a este proyecto. Según [su política](https://github.com/younesaassila/ttv-lol-pro/blob/v2/PRIVACY.md), pueden guardar las direcciones IP hasta 24 horas.
 
-Users who opt to use third-party proxies should be aware that these services operate under their own privacy policies, independent of TTV LOL PRO. Since TTV LOL PRO does not control these external providers, users are encouraged to review their policies before use.
+## Consultas DNS
 
-## Local Ad-Bypass Logging
-
-TTV LOL PRO logs instances where ads bypass the ad-blocking mechanism. These logs are stored locally on the user's device and can be viewed, disabled, or cleared through the extension’s settings. Users may choose to send these logs to the TTV LOL PRO developers for analysis. To minimize storage, log entries are automatically deleted after seven days.
-
-[^1]: HTTP, HTTPS, SOCKS4, and SOCKS5
+En los navegadores basados en Chromium, la extensión consulta a `cloudflare-dns.com` la dirección de los proxies configurados. Solo envía el nombre del proxy.

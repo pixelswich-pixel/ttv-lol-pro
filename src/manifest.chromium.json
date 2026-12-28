@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "TTV LOL PRO",
-  "description": "TTV LOL PRO removes most livestream ads from Twitch.",
-  "homepage_url": "https://github.com/younesaassila/ttv-lol-pro",
+  "name": "Directo Limpio",
+  "description": "Quita la mayoría de los anuncios de los directos de Twitch. Fork limpio de TTV LOL PRO.",
+  "homepage_url": "https://github.com/pixelswich-pixel/ttv-lol-pro",
   "version": "2.6.3",
   "background": {
     "service_worker": "background/background.ts",
@@ -21,7 +21,7 @@
     "default_icon": {
       "128": "common/images/brand/icon.png"
     },
-    "default_title": "TTV LOL PRO",
+    "default_title": "Directo Limpio",
     "default_popup": "popup/menu.html"
   },
   "content_scripts": [

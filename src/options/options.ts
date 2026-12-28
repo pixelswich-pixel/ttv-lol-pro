@@ -111,14 +111,6 @@ const normalProxiesListElement = $("#normal-proxies-list") as HTMLOListElement;
 const otherProtocolsCheckboxElement = $(
   "#other-protocols-checkbox"
 ) as HTMLInputElement;
-// Ad log
-const adLogEnabledCheckboxElement = $(
-  "#ad-log-enabled-checkbox"
-) as HTMLInputElement;
-const adLogExportButtonElement = $(
-  "#ad-log-export-button"
-) as HTMLButtonElement;
-const adLogClearButtonElement = $("#ad-log-clear-button") as HTMLButtonElement;
 // Troubleshooting
 const viewStatusOfProxiesButtonElement = $(
   "#view-status-of-proxies-button"
@@ -213,24 +205,6 @@ function main() {
     store.state.allowOtherProxyProtocols =
       otherProtocolsCheckboxElement.checked;
   });
-  // Ad log
-  adLogEnabledCheckboxElement.addEventListener("change", () => {
-    store.state.adLogEnabled = adLogEnabledCheckboxElement.checked;
-  });
-  adLogExportButtonElement.addEventListener("click", () => {
-    saveFile(
-      "ttv-lol-pro_ad-log.json",
-      JSON.stringify(store.state.adLog, null, 2),
-      "application/json;charset=utf-8"
-    );
-  });
-  adLogClearButtonElement.addEventListener("click", () => {
-    const confirmation = confirm(
-      "Are you sure you want to clear the ad log? This cannot be undone."
-    );
-    if (!confirmation) return;
-    store.state.adLog = [];
-  });
   // Footer
   versionElement.textContent = `Version ${
     browser.runtime.getManifest().version
@@ -292,8 +266,6 @@ function updateUI() {
   else normalProxiesInputElement.checked = true;
   loadProxiesLists();
   otherProtocolsCheckboxElement.checked = store.state.allowOtherProxyProtocols;
-  // Ad log
-  adLogEnabledCheckboxElement.checked = store.state.adLogEnabled;
 }
 
 /**
@@ -758,7 +730,6 @@ function _listPrompt(
 
 exportButtonElement.addEventListener("click", () => {
   const state: Partial<State> = {
-    adLogEnabled: store.state.adLogEnabled,
     allowOtherProxyProtocols: store.state.allowOtherProxyProtocols,
     anonymousMode: store.state.anonymousMode,
     customPassport: store.state.customPassport,
@@ -773,7 +744,7 @@ exportButtonElement.addEventListener("click", () => {
     whitelistedChannels: store.state.whitelistedChannels,
   };
   saveFile(
-    "ttv-lol-pro_backup.json",
+    "directo-limpio_backup.json",
     JSON.stringify(state, null, 2),
     "application/json"
   );
@@ -957,7 +928,11 @@ generateTwitchTabsReportButtonElement.addEventListener("click", async () => {
   }\n`;
   report += "\n";
 
-  saveFile("ttv-lol-pro_tabs-report.txt", report, "text/plain;charset=utf-8");
+  saveFile(
+    "directo-limpio_tabs-report.txt",
+    report,
+    "text/plain;charset=utf-8"
+  );
   alert(
     "Report saved successfully. Please send it to the developer if requested."
   );

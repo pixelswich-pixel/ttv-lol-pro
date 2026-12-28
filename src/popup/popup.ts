@@ -1,10 +1,8 @@
 import Bowser from "bowser";
 import browser, { Storage } from "webextension-polyfill";
 import $ from "../common/ts/$";
-import { resolveAdIdentity } from "../common/ts/adLog";
 import { alpha2 } from "../common/ts/countryCodes";
 import findChannelFromTwitchTvUrl from "../common/ts/findChannelFromTwitchTvUrl";
-import getHostFromUrl from "../common/ts/getHostFromUrl";
 import {
   anonymizeIpAddress,
   anonymizeIpAddresses,
@@ -14,7 +12,7 @@ import isChromium from "../common/ts/isChromium";
 import { getProxyInfoFromUrl } from "../common/ts/proxyInfo";
 import store from "../store";
 import type { State } from "../store/types";
-import type { AdLogEntry, StreamStatus } from "../types";
+import type { StreamStatus } from "../types";
 
 //#region HTML Elements
 const warningBannerElement = $("#warning-banner") as HTMLDivElement;
@@ -337,7 +335,6 @@ copyDebugInfoButtonElement.addEventListener("click", async e => {
         ? store.state.streamStatuses[channelNameLower]
         : null;
     const proxySettings = await browser.proxy.settings.get({});
-    const latestAdLogEntry = await getLatestAdLogEntry(channelName, !e.ctrlKey);
 
     const debugInfo = [
       `**Debug Info**\n`,
@@ -391,31 +388,6 @@ copyDebugInfoButtonElement.addEventListener("click", async e => {
             `Proxy level of control: ${proxySettings.levelOfControl}\n`,
           ].join("")
         : "",
-      latestAdLogEntry
-        ? [
-            `Latest ad log entry (${new Date(
-              latestAdLogEntry.timestamp
-            ).toISOString()}):\n`,
-            `- Channel name: ${latestAdLogEntry.channelName}\n`,
-            `- Video Weaver host: ${getHostFromUrl(
-              latestAdLogEntry.videoWeaverUrl
-            )}\n`,
-            `- Ad attributes: ${
-              latestAdLogEntry.parsedLine
-                ? JSON.stringify({
-                    ...latestAdLogEntry.parsedLine,
-                    adUrl: undefined,
-                    adClickTrackingUrl: undefined,
-                  })
-                : "N/A"
-            }\n`,
-            `- Ad identity: ${
-              latestAdLogEntry.adIdentity
-                ? JSON.stringify(latestAdLogEntry.adIdentity)
-                : "N/A"
-            }\n`,
-          ].join("")
-        : "",
     ].join("");
 
     await navigator.clipboard.writeText(debugInfo);
@@ -424,29 +396,3 @@ copyDebugInfoButtonElement.addEventListener("click", async e => {
     copyDebugInfoButtonDescriptionElement.textContent = `Failed to copy: ${error}`;
   }
 });
-
-/**
- * Get the latest ad log entry for a channel, optionally resolving its ad identity.
- * @param channelNameLower
- * @param shouldResolveAdIdentity
- * @returns The latest ad log entry, or null if none found.
- */
-async function getLatestAdLogEntry(
-  channelNameLower: string | null,
-  shouldResolveAdIdentity: boolean
-): Promise<AdLogEntry | null> {
-  if (store.state.adLog.length === 0) return null;
-  let entryIndex = store.state.adLog.length - 1;
-  if (channelNameLower) {
-    for (let i = entryIndex; i >= 0; i--) {
-      if (
-        store.state.adLog[i].channelName?.toLowerCase() === channelNameLower
-      ) {
-        entryIndex = i;
-        break;
-      }
-    }
-  }
-  if (shouldResolveAdIdentity) await resolveAdIdentity(entryIndex, 3000);
-  return store.state.adLog[entryIndex];
-}

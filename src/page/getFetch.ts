@@ -812,51 +812,6 @@ export default function getFetch(pageState: PageState): typeof fetch {
         }
       }
       //#endregion
-
-      //#region Ad log.
-      if (
-        responseIncludesAd &&
-        pageState.state?.adLogEnabled === true &&
-        !videoWeaverUrlsToNotProxy.has(url)
-      ) {
-        const lines = responseBody.split("\n");
-        const adLines = lines.filter(line => {
-          const lineLower = line.toLowerCase();
-          return lineLower.includes("preroll") || lineLower.includes("midroll");
-        });
-        for (const adLine of adLines) {
-          const parser = new m3u8Parser.Parser();
-          parser.push(adLine);
-          parser.end();
-          const dateRange = parser.manifest.dateRanges?.[0];
-          const parsedLine = dateRange
-            ? {
-                adRollType: dateRange.xTvTwitchAdRollType,
-                adUrl: dateRange.xTvTwitchAdUrl,
-                adUrlHighlight: getHighlightOfAdUrl(
-                  dateRange.xTvTwitchAdUrl as string | undefined
-                ),
-                adClickTrackingUrl: dateRange.xTvTwitchAdClickTrackingUrl,
-                adClickTrackingUrlHighlight: getHighlightOfAdUrl(
-                  dateRange.xTvTwitchAdClickTrackingUrl as string | undefined
-                ),
-                adLineItemId: dateRange.xTvTwitchAdLineItemId,
-                adCommercialId: dateRange.xTvTwitchAdCommercialId,
-                adDsaAdvertiserId: dateRange.xTvTwitchAdDsaAdvertiserId,
-                adDsaCampaignId: dateRange.xTvTwitchAdDsaCampaignId,
-              }
-            : undefined;
-          pageState.sendMessageToContentScript({
-            type: MessageType.UpdateAdLog,
-            timestamp: Date.now(),
-            channelName: manifest.channelName,
-            videoWeaverUrl: url,
-            rawLine: adLine,
-            parsedLine,
-          });
-        }
-      }
-      //#endregion
     }
 
     //#endregion
@@ -1124,37 +1079,6 @@ async function flagRequestAndFetch(
 function cancelRequest(): never {
   logger.debug("Cancelled request.");
   throw new Error();
-}
-
-/**
- * Get the highlight of a raw manifest ad URL.
- * @param url
- * @returns
- */
-function getHighlightOfAdUrl(url: string | undefined): string | undefined {
-  if (!url) return url;
-  const parts = url.split("|").map(p => p.trim());
-  if (parts.length === 0) return "";
-  // Find a nested http(s) occurrence (case-insensitive).
-  const schemeRegex = /https?:\/\//gi;
-  let chosen: string | null = null;
-  for (const part of parts) {
-    const matches = [...part.matchAll(schemeRegex)];
-    if (matches.length >= 2) {
-      chosen = part.slice(matches[1].index!).trim();
-      break;
-    }
-  }
-  // Fallback: Shortest non-empty part.
-  if (!chosen) {
-    chosen = parts.reduce((a, b) => (a.length <= b.length ? a : b));
-  }
-  // Remove scheme for brevity.
-  chosen = chosen.replace(/^https?:\/\//i, "");
-  // Truncate if too long.
-  const maxLength = 50;
-  if (chosen.length <= maxLength) return chosen;
-  return `${chosen.slice(0, maxLength - 1)}…`;
 }
 
 //#region Video Weaver URL replacement

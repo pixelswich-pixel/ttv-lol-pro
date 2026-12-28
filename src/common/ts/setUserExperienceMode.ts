@@ -31,13 +31,11 @@ export default function setUserExperienceMode(
       store.state.customPassportEnabled = true;
       // Backup options to be overridden.
       store.state.userExperienceOverridenOptions = {
-        adLogEnabled: store.state.adLogEnabled,
         anonymousMode: store.state.anonymousMode,
         customPassport: store.state.customPassport,
         whitelistChannelSubscriptions:
           store.state.whitelistChannelSubscriptions,
       };
-      store.state.adLogEnabled = false;
       store.state.anonymousMode = false;
       store.state.customPassport = {
         passport: false,
